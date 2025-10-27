@@ -1,0 +1,57 @@
+
+stages:
+  - build
+  - push
+
+variables:
+  CI_REGISTRY_IMAGE: $CI_REGISTRY/$CI_PROJECT_PATH
+  IMAGE_TAG: $CI_REGISTRY_IMAGE:latest
+build_image:
+  stage: build
+  image: docker:latest
+
+  tags:
+    - docker
+    
+  services:
+    - docker:dind
+    
+  script:
+    - echo "Iniciando a construção da imagem Docker para o Rust."
+    - docker build -t $IMAGE_TAG .
+    - echo "Salvando a imagem para ser usada no próximo estágio."
+    - docker save -o image.tar $IMAGE_TAG
+    
+  artifacts:
+    paths:
+      - image.tar
+      
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+push_image:
+  stage: push
+  
+  image: docker:latest
+  
+  tags:
+    - docker
+    
+  services:
+    - docker:dind
+    
+  script:
+    - echo "Autenticando no Container Registry local ($CI_REGISTRY)..."
+    - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
+
+    - echo "Carregando imagem salva do estágio anterior."
+    - docker load --input image.tar
+    
+    - echo "Enviando imagem para $IMAGE_TAG..."
+    - docker push $IMAGE_TAG
+
+  dependencies:
+    - build_image
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
