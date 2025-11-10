@@ -36,7 +36,11 @@ push_image:
   
   tags:
     - docker
-    
+
+
+
+
+
   services:
     - docker:dind
     
